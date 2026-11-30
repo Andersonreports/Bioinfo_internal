@@ -79,7 +79,7 @@ function _headers(sheet) {
   return headerRow.map(function (h) { return String(h || '').trim().toLowerCase(); });
 }
 
-// Maps our field names (name/date/deadline/location/abstract/allocated/link) onto
+// Maps our field names (name/date/deadline/location/abstract/allocated/status/link) onto
 // whatever the sheet's actual column headers are, so column reordering or
 // renaming (e.g. "Deadline" -> "Registration Deadline") doesn't break this.
 function _fieldsToRow(headers, fields) {
@@ -95,6 +95,9 @@ function _fieldsToRow(headers, fields) {
     'allocated to': fields.allocated || '',
     'allocated': fields.allocated || '',
     'assigned to': fields.allocated || '',
+    'status': fields.status || '',
+    'registration status': fields.status || '',
+    'attendance': fields.status || '',
     'link': fields.link || ''
   };
   return headers.map(function (h) {

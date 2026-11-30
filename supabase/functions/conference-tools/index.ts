@@ -16,7 +16,7 @@
 //        review in the app) for any field that already had a value but now
 //        differs. Triggered by the pg_cron job in supabase_setup.sql, not by
 //        the client.
-// `fields`/`match` shape: { name, date, deadline, location, abstract, allocated, link }
+// `fields`/`match` shape: { name, date, deadline, location, abstract, allocated, status, link }
 //
 // Deploy:
 //   supabase functions deploy conference-tools
@@ -44,7 +44,7 @@ const CONFERENCE_SHEET_GID = "1232290898";
 // retired, newer ones have tighter initial quotas), so we don't hardcode a
 // single model — "-latest" aliases are Google's own moving pointer to
 // whatever they currently recommend, which is the most future-proof choice.
-const GEMINI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+const GEMINI_MODELS = ["gemini-2.5-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -124,7 +124,7 @@ function firstOutboundLink(html: string, fromUrl: string): string | null {
 async function fetchPage(url: string): Promise<{ html: string; text: string }> {
   const res = await fetch(url, {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; ConferenceDetailsBot/1.0)" },
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`Could not fetch the page (HTTP ${res.status})`);
   const html = await res.text();
@@ -140,7 +140,7 @@ const RELEVANT_LINK_KEYWORDS = [
   "about", "conference", "registration", "register", "abstract",
   "date", "venue", "schedule", "important", "call-for", "submission", "deadline",
 ];
-const MAX_CRAWL_PAGES = 4; // additional pages beyond the one the user pasted
+const MAX_CRAWL_PAGES = 2; // additional pages beyond the one the user pasted
 const MAX_TOTAL_TEXT = 60000;
 
 function extractInternalLinks(html: string, baseUrl: string): string[] {
@@ -242,7 +242,7 @@ ${siteText}
   let lastError: Error | undefined;
   for (const model of GEMINI_MODELS) {
     const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -267,7 +267,7 @@ ${siteText}
     // model (404), or a model temporarily overloaded (503) — all three are
     // model-specific. Anything else (bad key, bad request) will fail
     // identically for every model, so stop there.
-    if (geminiRes.status !== 429 && geminiRes.status !== 404 && geminiRes.status !== 503) break;
+    if (geminiRes.status !== 429 && geminiRes.status !== 404 && geminiRes.status !== 400 && geminiRes.status !== 503) break;
   }
   if (lastError) throw lastError;
   if (!rawText) throw new Error("Extraction returned no data");
@@ -279,9 +279,10 @@ ${siteText}
     location: fields.location || "",
     abstract: fields.abstract || "",
     // Never scraped from the page — only carried so the return matches
-    // ConferenceRow. The real value lives in the sheet and is preserved by
+    // ConferenceRow. The real values live in the sheet and are preserved by
     // the auto-fill update path, not produced here.
     allocated: "",
+    status: "",
     link: effectiveUrl,
   };
 }
@@ -340,12 +341,13 @@ function jsonResponse(obj: unknown, status = 200) {
 
 // ---- Daily auto-refresh (mode: "refresh_all") ----
 
-type ConferenceRow = { name: string; date: string; deadline: string; location: string; abstract: string; allocated: string; link: string };
-// `allocated` is deliberately NOT a diff field: it's a human-assigned value,
-// never scraped from the conference page, so the refresh must neither flag it
-// as "changed" nor auto-fill it. It IS read into ConferenceRow (via
-// FIELD_ALIASES below) so that when an auto-fill update rewrites the whole row,
-// the existing allocation is carried through { ...row } rather than blanked.
+type ConferenceRow = { name: string; date: string; deadline: string; location: string; abstract: string; allocated: string; status: string; link: string };
+// `allocated` and `status` are deliberately NOT diff fields: they're
+// human-assigned values, never scraped from the conference page, so the refresh
+// must neither flag them as "changed" nor auto-fill them. They ARE read into
+// ConferenceRow (via FIELD_ALIASES below) so that when an auto-fill update
+// rewrites the whole row, the existing values are carried through { ...row }
+// rather than blanked.
 const DIFF_FIELDS: (keyof ConferenceRow)[] = ["date", "deadline", "location", "abstract"];
 
 // These 5 rows were typed straight into the sheet by hand, before this
@@ -380,6 +382,7 @@ const FIELD_ALIASES: Record<keyof ConferenceRow, string[]> = {
   location: ["location"],
   abstract: ["abstraction submission", "abstract submission"],
   allocated: ["allocated to", "allocated", "assigned to", "assignee"],
+  status: ["status", "registration status", "attendance status", "attendance"],
   link: ["link"],
 };
 

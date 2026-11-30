@@ -3295,6 +3295,30 @@ body {
     line-height: 0;
 }
 .table-search-wrap .table-search-clear:hover { color: #475569; }
+/* Conference registration/attendance status control. */
+.conf-status-select {
+    border: 1.5px solid #e2e8f0;
+    border-radius: 7px;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: inherit;
+    background: #fff;
+    color: #475569;
+    cursor: pointer;
+    max-width: 140px;
+}
+.conf-status-select:focus { outline: none; border-color: #2A98A2; }
+.conf-status-badge {
+    display: inline-block;
+    padding: 0.25rem 0.6rem;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+/* Colour cues by status (applied to both the badge and the select). */
+.conf-status-registered, .conf-status-attended { color: #047857; border-color: #a7f3d0; background: #ecfdf5; }
+.conf-status-not-registered, .conf-status-not-attended { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
 .conference-table-card { margin-bottom: 0; }
 .conference-table-card .dir-table { font-size: 0.92rem; }
 .conference-table-card .dir-table th,
@@ -5076,6 +5100,25 @@ body {
                             </div>
                         </div>
                     </div>
+                    <!-- Repeat Expansion -->
+                    <div class="tool-card" style="--tc1:#4c1d95;--tc2:#7c3aed;--tc-shadow:rgba(76,29,149,0.36);">
+                        <div class="tool-card-inner">
+                            <div class="tool-card-top">
+                                <i data-lucide="dna" class="tool-card-illus" style="width:128px;height:128px;stroke-width:1.25;color:#ede9fe;"></i>
+                                <span class="tool-card-num">09</span>
+                            </div>
+                            <div class="tool-card-content">
+                                <h3>Repeat Expansion</h3>
+                                <p>Analyze and track short tandem repeat expansion results.</p>
+                            </div>
+                            <div class="tool-card-footer">
+                                <span class="tool-card-tag">Live</span>
+                                <button class="tool-card-btn" onclick="window.open('http://192.168.2.52:5002/', '_blank')">
+                                    Open Tool <i data-lucide="arrow-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </section>
 
@@ -5379,7 +5422,7 @@ body {
                                 </button>
                             </div>
                         </div>
-                        <button class="dir-add-btn" onclick="openAddLabPresentationModal()">
+                        <button class="dir-add-btn" id="lp-add-btn" onclick="openAddLabPresentationModal()">
                             <i data-lucide="plus" style="width:13px;height:13px;"></i> Add Presentation
                         </button>
                     </div>
@@ -5447,6 +5490,7 @@ body {
                                     <th>Location</th>
                                     <th>Abstract Submission</th>
                                     <th>Allocated To</th>
+                                    <th>Status</th>
                                     <th>Link</th>
                                     <th style="width:70px;">Actions</th>
                                 </tr>
@@ -5900,6 +5944,16 @@ body {
                     <label>Allocated To</label>
                     <select id="ac-allocated"><option value="">Not allocated</option></select>
                 </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select id="ac-status">
+                        <option value="">— Not set —</option>
+                        <option value="Not Registered">Not Registered</option>
+                        <option value="Registered">Registered</option>
+                        <option value="Attended">Attended</option>
+                        <option value="Not Attended">Not Attended</option>
+                    </select>
+                </div>
             </div>
             <div class="modal-actions">
                 <button class="btn-outline" onclick="closeAddConferenceModal()">Cancel</button>
@@ -6262,6 +6316,10 @@ body {
                 <button class="icon-btn" onclick="closeAddLabPresentationModal()"><i data-lucide="x"></i></button>
             </div>
             <div class="details-content">
+                <div id="lp-perm-note" style="display:none;background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:8px;padding:0.6rem 0.8rem;font-size:0.82rem;margin-bottom:1rem;line-height:1.4;">
+                    <i data-lucide="info" style="width:14px;height:14px;vertical-align:-2px;"></i>
+                    You can edit the <strong>topic, webinar date, status and remarks</strong> only. The greyed-out fields are editable by admins.
+                </div>
                 <div style="display: grid; gap: 1rem;">
                     <div class="form-group">
                         <label>Presenter(s) <span style="color:#94a3b8;font-weight:400;">(select one or more)</span></label>
@@ -7743,7 +7801,7 @@ async function loadPresentations() {
 function renderPublications() {
     const wall = document.getElementById('publications-wall');
     if (!wall) return;
-    const canDelete = !!getSession();
+    const canDelete = isAdmin();
 
     if (!publicationsCache.length) {
         wall.innerHTML = `<div style="text-align:center;color:#94a3b8;font-size:0.82rem;padding:2rem 1rem;line-height:1.6;">No publications added yet.<br>Add one using the form above.</div>`;
@@ -8084,7 +8142,7 @@ function _labPresRow(row, i) {
     const statusBg = status === 'Completed' ? '#d1fae5' : status === 'Ongoing' ? '#dbeafe' : status === 'Scheduled' ? '#fef3c7' : '#e5e7eb';
     const actions = canEdit ? `<div class="dir-row-actions lab-pres-actions" style="justify-content:center;">
             <button class="dir-tb-btn" onclick="openEditLabPresentationModal('${row.id}')" title="Edit"><i data-lucide="pencil" style="width:14px;height:14px;"></i></button>
-            <button class="dir-tb-btn del" onclick="deletePresentation('${row.id}')" title="Delete"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
+            ${admin ? `<button class="dir-tb-btn del" onclick="deletePresentation('${row.id}')" title="Delete"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>` : ''}
         </div>` : '';
 
     const remarksCell = row.remarks
@@ -8216,6 +8274,9 @@ function _lpSortRows(rows) {
 function renderPresentations() {
     const tbody = document.getElementById('presentations-tbody');
     if (!tbody) return;
+    // Add Presentation is admin-only.
+    const addBtn = document.getElementById('lp-add-btn');
+    if (addBtn) addBtn.style.display = isAdmin() ? '' : 'none';
     // Lab Presentations tab shows internal presentations only; outer events
     // appear on the Achievements wall instead.
     const internal = presentationsCache.filter(r => !_isOuterPres(r.pres_type));
@@ -8260,8 +8321,28 @@ function _lpPopulateEmpList(selectedEmpIds) {
         </label>`).join('');
 }
 
+// Toggles the Edit modal's restricted fields. Non-admins may change only the
+// topic, webinar date, status and remarks; everything else is shown but locked.
+function _lpApplyFieldPermissions() {
+    const lock = !isAdmin();
+    const note = document.getElementById('lp-perm-note');
+    if (note) note.style.display = lock ? 'block' : 'none';
+    const dateEl = document.getElementById('lp-date');
+    const refEl = document.getElementById('lp-ref-link');
+    const fileEl = document.getElementById('lp-file-input');
+    if (dateEl) dateEl.disabled = lock;
+    if (refEl) refEl.disabled = lock;
+    if (fileEl) fileEl.disabled = lock;
+    document.querySelectorAll('#lp-emp-list input[type=checkbox]').forEach(cb => { cb.disabled = lock; });
+    ['lp-emp-list', 'lp-date', 'lp-ref-link', 'lp-file-input'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.opacity = lock ? '0.55' : '';
+    });
+    lucide.createIcons();
+}
+
 function openAddLabPresentationModal() {
-    if (!getSession()) { alert('Please log in to add a presentation.'); return; }
+    if (!isAdmin()) { alert('Only admins can add presentations.'); return; }
     _lpEditingId = null;
     _lpPopulateEmpList([]);
     document.getElementById('lp-title').value = '';
@@ -8276,6 +8357,7 @@ function openAddLabPresentationModal() {
     document.getElementById('lp-remarks').value = '';
     document.getElementById('lab-pres-modal-title').textContent = 'Add Presentation';
     document.getElementById('lp-save-btn').innerHTML = '<i data-lucide="check" style="width:16px;height:16px;"></i> Save';
+    _lpApplyFieldPermissions();
     document.getElementById('add-lab-presentation-modal').style.display = 'flex';
     lucide.createIcons();
 }
@@ -8299,6 +8381,7 @@ function openEditLabPresentationModal(id) {
     document.getElementById('lp-remarks').value = row.remarks || '';
     document.getElementById('lab-pres-modal-title').textContent = 'Edit Presentation';
     document.getElementById('lp-save-btn').innerHTML = '<i data-lucide="check" style="width:16px;height:16px;"></i> Save Changes';
+    _lpApplyFieldPermissions();
     document.getElementById('add-lab-presentation-modal').style.display = 'flex';
     lucide.createIcons();
 }
@@ -8736,6 +8819,7 @@ function _eaSetGroupVisible(cls, visible) {
 }
 
 function openEditAchievementModal(type, id, empId) {
+    if (!isAdmin()) { alert('Only admins can edit.'); return; }
     const modal = document.getElementById('edit-achievement-modal');
     const title = document.getElementById('edit-ach-title');
     if (!modal) return;
@@ -9362,6 +9446,7 @@ async function loadConferenceData() {
             location: ['location'],
             abstract: ['abstraction submission', 'abstract submission'],
             allocated: ['allocated to', 'allocated', 'assigned to', 'assignee'],
+            status:   ['status', 'registration status', 'attendance status', 'attendance'],
             link:     ['link']
         }).filter(r => !_isConferenceOver(r));
     } catch (err) {
@@ -9449,13 +9534,13 @@ function _confDaysLeftText(deadlineStr) {
 // the download too).
 function downloadConferencesExcel() {
     const q = _confSearchQuery.trim().toLowerCase();
-    const rows = upcomingConferences.filter(r => !q || [r.name, r.date, r.deadline, r.location, r.abstract, r.allocated]
+    const rows = upcomingConferences.filter(r => !q || [r.name, r.date, r.deadline, r.location, r.abstract, r.allocated, r.status]
         .some(v => String(v || '').toLowerCase().includes(q)));
     if (!rows.length) { alert('There are no conferences to download.'); return; }
-    const header = ['#', 'Conference Name', 'Conference Date', 'Registration Deadline', 'Days Left', 'Location', 'Abstract Submission', 'Allocated To', 'Link'];
+    const header = ['#', 'Conference Name', 'Conference Date', 'Registration Deadline', 'Days Left', 'Location', 'Abstract Submission', 'Allocated To', 'Status', 'Link'];
     const aoa = [header, ...rows.map((r, i) => [
         i + 1, r.name || '', r.date || '', r.deadline || '', _confDaysLeftText(r.deadline),
-        r.location || '', r.abstract || '', r.allocated || '', r.link || ''
+        r.location || '', r.abstract || '', r.allocated || '', r.status || '', r.link || ''
     ])];
     _exportAoaToExcel(`Upcoming Conferences ${_todayStamp()}.xlsx`, 'Conferences', aoa);
 }
@@ -9477,11 +9562,31 @@ function clearConferenceSearch() {
     filterConferences('');
 }
 
+// Registration / attendance status the team sets per conference. Empty = unset.
+const CONFERENCE_STATUS_OPTIONS = ['', 'Not Registered', 'Registered', 'Attended', 'Not Attended'];
+
+// Inline status control: a dropdown any logged-in team member can change;
+// a plain badge for logged-out viewers.
+function conferenceStatusCell(r, idx) {
+    const current = r.status || '';
+    if (!getSession()) {
+        return current
+            ? `<span class="conf-status-badge conf-status-${_confStatusKey(current)}">${current}</span>`
+            : '<span style="color:#cbd5e1;">—</span>';
+    }
+    const opts = CONFERENCE_STATUS_OPTIONS.map(o =>
+        `<option value="${o}" ${o === current ? 'selected' : ''}>${o || '— Not set —'}</option>`).join('');
+    return `<select class="conf-status-select conf-status-${_confStatusKey(current)}" onchange="setConferenceStatus(${idx}, this.value)">${opts}</select>`;
+}
+function _confStatusKey(s) {
+    return String(s || 'none').toLowerCase().replace(/[^a-z]+/g, '-');
+}
+
 function renderConferences() {
     const tbody = document.getElementById('conference-tbody');
     if (!tbody) return;
     if (!upcomingConferences.length) {
-        tbody.innerHTML = `<tr class="dir-empty-row"><td colspan="10">No available conferences</td></tr>`;
+        tbody.innerHTML = `<tr class="dir-empty-row"><td colspan="11">No available conferences</td></tr>`;
         return;
     }
     const q = _confSearchQuery.trim().toLowerCase();
@@ -9489,13 +9594,13 @@ function renderConferences() {
     // entry in upcomingConferences after the list has been filtered down.
     const matches = upcomingConferences
         .map((r, i) => ({ r, i }))
-        .filter(({ r }) => !q || [r.name, r.date, r.deadline, r.location, r.abstract, r.allocated]
+        .filter(({ r }) => !q || [r.name, r.date, r.deadline, r.location, r.abstract, r.allocated, r.status]
             .some(v => String(v || '').toLowerCase().includes(q)));
     if (!matches.length) {
-        tbody.innerHTML = `<tr class="dir-empty-row"><td colspan="10">No conferences match “${_escHtml(_confSearchQuery)}”.</td></tr>`;
+        tbody.innerHTML = `<tr class="dir-empty-row"><td colspan="11">No conferences match “${_escHtml(_confSearchQuery)}”.</td></tr>`;
         return;
     }
-    const canManage = !!getSession();
+    const canManage = isAdmin();
     tbody.innerHTML = matches.map(({ r, i }, n) => `<tr>
         <td style="color:#94a3b8;font-size:0.76rem;font-weight:500;">${n + 1}</td>
         <td><strong>${r.name || '—'}</strong></td>
@@ -9505,6 +9610,7 @@ function renderConferences() {
         <td>${r.location || '—'}</td>
         <td>${r.abstract || '—'}</td>
         <td>${r.allocated || '—'}</td>
+        <td>${conferenceStatusCell(r, i)}</td>
         <td>${linkCell(r.link)}</td>
         <td>${canManage ? `<div class="dir-row-actions">
             <button class="dir-tb-btn" onclick="openEditConferenceModal(${i})" title="Edit"><i data-lucide="pencil" style="width:14px;height:14px;"></i></button>
@@ -9512,6 +9618,30 @@ function renderConferences() {
         </div>` : ''}</td>
     </tr>`).join('');
     lucide.createIcons();
+}
+
+// Inline status change — editable by any logged-in team member (unlike the
+// admin-only Edit/Delete). Writes the whole row back to the sheet; the Apps
+// Script matches it by conference name.
+async function setConferenceStatus(idx, value) {
+    if (!getSession()) { alert('Please log in to set the status.'); return; }
+    const row = upcomingConferences[idx];
+    if (!row) return;
+    const prev = row.status || '';
+    if (prev === value) return;
+    row.status = value; // optimistic
+    const fields = { name: row.name || '', date: row.date || '', deadline: row.deadline || '', location: row.location || '', abstract: row.abstract || '', allocated: row.allocated || '', status: value, link: row.link || '' };
+    try {
+        const { data, error } = await _sb.functions.invoke('conference-tools', { body: { mode: 'update', match: fields, fields } });
+        if (error) throw error;
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Update failed');
+        renderConferences(); // refresh the badge/select colour
+    } catch (e) {
+        row.status = prev; // revert on failure
+        renderConferences();
+        console.error('setConferenceStatus failed:', e);
+        alert('Could not update status: ' + (await _edgeFunctionErrorMessage(e)));
+    }
 }
 
 // ---- Add / Edit / Delete Conference (Supabase Edge Function -> Apps Script -> Sheet) ----
@@ -9583,7 +9713,7 @@ function _populateConferenceAllocated(current) {
 function openAddConferenceModal() {
     if (!getSession()) { alert('Please log in to add a conference.'); return; }
     _acEditingMatch = null;
-    ['ac-link', 'ac-name', 'ac-date', 'ac-deadline', 'ac-location', 'ac-abstract'].forEach(id => {
+    ['ac-link', 'ac-name', 'ac-date', 'ac-deadline', 'ac-location', 'ac-abstract', 'ac-status'].forEach(id => {
         document.getElementById(id).value = '';
     });
     _populateConferenceAllocated('');
@@ -9595,10 +9725,10 @@ function openAddConferenceModal() {
 }
 
 function openEditConferenceModal(idx) {
-    if (!getSession()) { alert('Please log in to edit a conference.'); return; }
+    if (!isAdmin()) { alert('Only admins can edit conferences.'); return; }
     const row = upcomingConferences[idx];
     if (!row) return;
-    _acEditingMatch = { name: row.name || '', date: row.date || '', deadline: row.deadline || '', location: row.location || '', abstract: row.abstract || '', allocated: row.allocated || '', link: row.link || '' };
+    _acEditingMatch = { name: row.name || '', date: row.date || '', deadline: row.deadline || '', location: row.location || '', abstract: row.abstract || '', allocated: row.allocated || '', status: row.status || '', link: row.link || '' };
     document.getElementById('ac-link').value = row.link || '';
     document.getElementById('ac-name').value = row.name || '';
     document.getElementById('ac-date').value = row.date || '';
@@ -9606,6 +9736,7 @@ function openEditConferenceModal(idx) {
     document.getElementById('ac-location').value = row.location || '';
     document.getElementById('ac-abstract').value = row.abstract || '';
     _populateConferenceAllocated(row.allocated);
+    document.getElementById('ac-status').value = row.status || '';
     document.getElementById('ac-extract-status').textContent = '';
     document.getElementById('ac-modal-title').textContent = 'Edit Conference';
     document.getElementById('ac-save-btn').textContent = 'Save Changes';
@@ -9619,12 +9750,12 @@ function closeAddConferenceModal(event) {
 }
 
 async function deleteConferenceRow(idx) {
-    if (!getSession()) { alert('Please log in to delete a conference.'); return; }
+    if (!isAdmin()) { alert('Only admins can delete conferences.'); return; }
     const row = upcomingConferences[idx];
     if (!row) return;
     if (!confirm(`Delete "${row.name || 'this conference'}" from the sheet?`)) return;
     try {
-        const match = { name: row.name || '', date: row.date || '', deadline: row.deadline || '', location: row.location || '', abstract: row.abstract || '', allocated: row.allocated || '', link: row.link || '' };
+        const match = { name: row.name || '', date: row.date || '', deadline: row.deadline || '', location: row.location || '', abstract: row.abstract || '', allocated: row.allocated || '', status: row.status || '', link: row.link || '' };
         const { data, error } = await _sb.functions.invoke('conference-tools', { body: { mode: 'delete', match } });
         if (error) throw error;
         if (!data || !data.ok) throw new Error((data && data.error) || 'Delete failed');
@@ -9740,7 +9871,7 @@ async function applyPendingChange(id) {
     const row = upcomingConferences.find(r => _confNorm(r.name) === _confNorm(p.conference_name));
     if (!row) { alert('Could not find this conference in the current table — it may have been deleted or renamed.'); return; }
     try {
-        const match = { name: row.name || '', date: row.date || '', deadline: row.deadline || '', location: row.location || '', abstract: row.abstract || '', allocated: row.allocated || '', link: row.link || '' };
+        const match = { name: row.name || '', date: row.date || '', deadline: row.deadline || '', location: row.location || '', abstract: row.abstract || '', allocated: row.allocated || '', status: row.status || '', link: row.link || '' };
         const fields = { ...match, [p.field]: p.new_value };
         const { data, error } = await _sb.functions.invoke('conference-tools', { body: { mode: 'update', match, fields } });
         if (error) throw error;
@@ -9840,7 +9971,8 @@ async function saveConferenceDetails() {
         deadline: document.getElementById('ac-deadline').value.trim(),
         location: document.getElementById('ac-location').value.trim(),
         abstract: document.getElementById('ac-abstract').value.trim(),
-        allocated: document.getElementById('ac-allocated').value.trim()
+        allocated: document.getElementById('ac-allocated').value.trim(),
+        status: document.getElementById('ac-status').value
     };
     const isEdit = !!_acEditingMatch;
     const prevMatch = _acEditingMatch;
@@ -10572,6 +10704,13 @@ const AUTH_SESSION_KEY = 'auth_session';
 
 function getSession() {
     try { return JSON.parse(localStorage.getItem(AUTH_SESSION_KEY)); } catch(e) { return null; }
+}
+// Management actions (edit/delete of achievements, lab presentations and
+// conferences) are restricted to admins. Note this is a UI gate only — real
+// enforcement lives in Supabase row-level security.
+function isAdmin() {
+    const s = getSession();
+    return !!(s && s.role === 'admin');
 }
 function setSession(s) { localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(s)); }
 function clearSession() { localStorage.removeItem(AUTH_SESSION_KEY); }
