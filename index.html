@@ -8142,7 +8142,7 @@ function _labPresRow(row, i) {
     const statusBg = status === 'Completed' ? '#d1fae5' : status === 'Ongoing' ? '#dbeafe' : status === 'Scheduled' ? '#fef3c7' : '#e5e7eb';
     const actions = canEdit ? `<div class="dir-row-actions lab-pres-actions" style="justify-content:center;">
             <button class="dir-tb-btn" onclick="openEditLabPresentationModal('${row.id}')" title="Edit"><i data-lucide="pencil" style="width:14px;height:14px;"></i></button>
-            ${admin ? `<button class="dir-tb-btn del" onclick="deletePresentation('${row.id}')" title="Delete"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>` : ''}
+            ${isAdmin() ? `<button class="dir-tb-btn del" onclick="deletePresentation('${row.id}')" title="Delete"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>` : ''}
         </div>` : '';
 
     const remarksCell = row.remarks
