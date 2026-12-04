@@ -5926,11 +5926,19 @@ body {
                 </div>
                 <div class="form-group">
                     <label>Conference Date</label>
-                    <input type="text" id="ac-date" placeholder="e.g. September 2-3, 2026">
+                    <div style="display:flex;gap:0.5rem;">
+                        <input type="text" id="ac-date" placeholder="e.g. September 2-3, 2026" style="flex:1;">
+                        <button type="button" class="icon-btn" title="Pick a date" onclick="_acOpenDatePicker('ac-date')" style="border:1.5px solid #e2e8f0;border-radius:8px;flex-shrink:0;"><i data-lucide="calendar"></i></button>
+                        <input type="date" id="ac-date-picker" style="display:none;" onchange="_acDatePicked('ac-date', this.value)">
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>Registration Deadline</label>
-                    <input type="text" id="ac-deadline" placeholder="e.g. July 31, 2026">
+                    <div style="display:flex;gap:0.5rem;">
+                        <input type="text" id="ac-deadline" placeholder="e.g. July 31, 2026" style="flex:1;">
+                        <button type="button" class="icon-btn" title="Pick a date" onclick="_acOpenDatePicker('ac-deadline')" style="border:1.5px solid #e2e8f0;border-radius:8px;flex-shrink:0;"><i data-lucide="calendar"></i></button>
+                        <input type="date" id="ac-deadline-picker" style="display:none;" onchange="_acDatePicked('ac-deadline', this.value)">
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>Location</label>
@@ -5938,7 +5946,11 @@ body {
                 </div>
                 <div class="form-group">
                     <label>Abstract Submission</label>
-                    <input type="text" id="ac-abstract">
+                    <div style="display:flex;gap:0.5rem;">
+                        <input type="text" id="ac-abstract" style="flex:1;">
+                        <button type="button" class="icon-btn" title="Pick a date" onclick="_acOpenDatePicker('ac-abstract')" style="border:1.5px solid #e2e8f0;border-radius:8px;flex-shrink:0;"><i data-lucide="calendar"></i></button>
+                        <input type="date" id="ac-abstract-picker" style="display:none;" onchange="_acDatePicked('ac-abstract', this.value)">
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>Allocated To</label>
@@ -9710,10 +9722,26 @@ function _populateConferenceAllocated(current) {
     sel.value = current;
 }
 
+function _acOpenDatePicker(fieldId) {
+    const picker = document.getElementById(fieldId + '-picker');
+    if (!picker) return;
+    if (picker.showPicker) { try { picker.showPicker(); return; } catch (e) {} }
+    picker.focus();
+    picker.click();
+}
+
+function _acDatePicked(fieldId, value) {
+    if (!value) return;
+    const [y, m, d] = value.split('-').map(Number);
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const input = document.getElementById(fieldId);
+    if (input) input.value = `${d} ${months[m - 1]} ${y}`;
+}
+
 function openAddConferenceModal() {
     if (!getSession()) { alert('Please log in to add a conference.'); return; }
     _acEditingMatch = null;
-    ['ac-link', 'ac-name', 'ac-date', 'ac-deadline', 'ac-location', 'ac-abstract', 'ac-status'].forEach(id => {
+    ['ac-link', 'ac-name', 'ac-date', 'ac-deadline', 'ac-location', 'ac-abstract', 'ac-status', 'ac-date-picker', 'ac-deadline-picker', 'ac-abstract-picker'].forEach(id => {
         document.getElementById(id).value = '';
     });
     _populateConferenceAllocated('');
