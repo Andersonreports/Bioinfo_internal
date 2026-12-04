@@ -5928,8 +5928,20 @@ body {
                     <label>Conference Date</label>
                     <div style="display:flex;gap:0.5rem;">
                         <input type="text" id="ac-date" placeholder="e.g. September 2-3, 2026" style="flex:1;">
-                        <button type="button" class="icon-btn" title="Pick a date" onclick="_acOpenDatePicker('ac-date')" style="border:1.5px solid #e2e8f0;border-radius:8px;flex-shrink:0;"><i data-lucide="calendar"></i></button>
-                        <input type="date" id="ac-date-picker" style="display:none;" onchange="_acDatePicked('ac-date', this.value)">
+                        <button type="button" class="icon-btn" title="Pick start/end dates" onclick="_acToggleDateRangePicker()" style="border:1.5px solid #e2e8f0;border-radius:8px;flex-shrink:0;"><i data-lucide="calendar"></i></button>
+                    </div>
+                    <div id="ac-date-range-panel" style="display:none;margin-top:0.5rem;padding:0.75rem;border:1.5px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                        <div style="display:flex;gap:0.5rem;align-items:flex-end;flex-wrap:wrap;">
+                            <div style="flex:1;min-width:130px;">
+                                <label style="font-size:0.72rem;color:#64748b;display:block;margin-bottom:0.25rem;">From</label>
+                                <input type="date" id="ac-date-from" style="width:100%;padding:0.5rem;border:1.5px solid #e2e8f0;border-radius:8px;box-sizing:border-box;">
+                            </div>
+                            <div style="flex:1;min-width:130px;">
+                                <label style="font-size:0.72rem;color:#64748b;display:block;margin-bottom:0.25rem;">To (optional)</label>
+                                <input type="date" id="ac-date-to" style="width:100%;padding:0.5rem;border:1.5px solid #e2e8f0;border-radius:8px;box-sizing:border-box;">
+                            </div>
+                            <button type="button" class="btn-primary" style="padding:0.5rem 0.9rem;white-space:nowrap;" onclick="_acApplyDateRange()">Apply</button>
+                        </div>
                     </div>
                 </div>
                 <div class="form-group">
@@ -9738,12 +9750,44 @@ function _acDatePicked(fieldId, value) {
     if (input) input.value = `${d} ${months[m - 1]} ${y}`;
 }
 
+function _acToggleDateRangePicker() {
+    const panel = document.getElementById('ac-date-range-panel');
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
+function _acFormatDateRange(fromStr, toStr) {
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
+    const from = parse(fromStr);
+    if (!toStr || toStr === fromStr) {
+        return `${months[from.m - 1]} ${from.d}, ${from.y}`;
+    }
+    const to = parse(toStr);
+    if (from.y === to.y && from.m === to.m) {
+        return `${months[from.m - 1]} ${from.d}–${to.d}, ${from.y}`;
+    }
+    if (from.y === to.y) {
+        return `${months[from.m - 1]} ${from.d} – ${months[to.m - 1]} ${to.d}, ${from.y}`;
+    }
+    return `${months[from.m - 1]} ${from.d}, ${from.y} – ${months[to.m - 1]} ${to.d}, ${to.y}`;
+}
+
+function _acApplyDateRange() {
+    const from = document.getElementById('ac-date-from').value;
+    const to = document.getElementById('ac-date-to').value;
+    const panel = document.getElementById('ac-date-range-panel');
+    if (!from) { panel.style.display = 'none'; return; }
+    document.getElementById('ac-date').value = _acFormatDateRange(from, to);
+    panel.style.display = 'none';
+}
+
 function openAddConferenceModal() {
     if (!getSession()) { alert('Please log in to add a conference.'); return; }
     _acEditingMatch = null;
-    ['ac-link', 'ac-name', 'ac-date', 'ac-deadline', 'ac-location', 'ac-abstract', 'ac-status', 'ac-date-picker', 'ac-deadline-picker', 'ac-abstract-picker'].forEach(id => {
+    ['ac-link', 'ac-name', 'ac-date', 'ac-deadline', 'ac-location', 'ac-abstract', 'ac-status', 'ac-deadline-picker', 'ac-abstract-picker', 'ac-date-from', 'ac-date-to'].forEach(id => {
         document.getElementById(id).value = '';
     });
+    document.getElementById('ac-date-range-panel').style.display = 'none';
     _populateConferenceAllocated('');
     document.getElementById('ac-extract-status').textContent = '';
     document.getElementById('ac-modal-title').textContent = 'Add Conference from Link';
@@ -9763,6 +9807,9 @@ function openEditConferenceModal(idx) {
     document.getElementById('ac-deadline').value = row.deadline || '';
     document.getElementById('ac-location').value = row.location || '';
     document.getElementById('ac-abstract').value = row.abstract || '';
+    document.getElementById('ac-date-from').value = '';
+    document.getElementById('ac-date-to').value = '';
+    document.getElementById('ac-date-range-panel').style.display = 'none';
     _populateConferenceAllocated(row.allocated);
     document.getElementById('ac-status').value = row.status || '';
     document.getElementById('ac-extract-status').textContent = '';
