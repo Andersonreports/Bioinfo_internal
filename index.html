@@ -1859,6 +1859,43 @@ body {
     color: #b0bec5;
 }
 
+/* Conference "Allocated To" multi-select checklist */
+.ac-alloc-list {
+    max-height: 190px;
+    overflow-y: auto;
+    background: #fafafa;
+    border: 1.5px solid #f1f5f9;
+    border-radius: 10px;
+    padding: 0.35rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 2px;
+}
+.ac-alloc-item {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    color: #1a1a1a !important;
+    margin: 0 !important;
+}
+.ac-alloc-item:hover { background: #f0fdfa; }
+.form-group .ac-alloc-item input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: #0d9488;
+    box-shadow: none;
+}
+
 .modal-actions {
     display: flex;
     justify-content: flex-end;
@@ -5966,7 +6003,8 @@ body {
                 </div>
                 <div class="form-group">
                     <label>Allocated To</label>
-                    <select id="ac-allocated"><option value="">Not allocated</option></select>
+                    <div id="ac-allocated" class="ac-alloc-list"></div>
+                    <div id="ac-allocated-summary" style="margin-top:6px;font-size:0.8rem;color:var(--text-muted,#64748b);">Not allocated</div>
                 </div>
                 <div class="form-group">
                     <label>Status</label>
@@ -9720,18 +9758,33 @@ async function undoConference() {
     }
 }
 
-// Fill the "Allocated To" dropdown with current employees. A saved value that
-// isn't in the list (a past employee, or free text typed into the sheet) is
-// kept as its own option so editing a row never silently clears it.
+// Fill the "Allocated To" checklist with current employees; several people can
+// be ticked and are saved as one comma-separated cell ("A, B"). A saved name
+// that isn't in the list (a past employee, or free text typed into the sheet)
+// is kept as its own ticked option so editing a row never silently drops it.
+function _splitConferenceAllocated(value) {
+    return (value || '').split(/[,;]/).map(s => s.trim()).filter(Boolean);
+}
 function _populateConferenceAllocated(current) {
-    const sel = document.getElementById('ac-allocated');
+    const box = document.getElementById('ac-allocated');
     const names = employees.filter(e => !isPastEmployee(e)).map(e => e.name)
         .sort((a, b) => a.localeCompare(b));
-    current = (current || '').trim();
-    if (current && !names.includes(current)) names.unshift(current);
-    sel.innerHTML = '<option value="">Not allocated</option>' +
-        names.map(n => `<option value="${_escHtml(n)}">${_escHtml(n)}</option>`).join('');
-    sel.value = current;
+    const selected = _splitConferenceAllocated(current);
+    selected.slice().reverse().forEach(n => { if (!names.includes(n)) names.unshift(n); });
+    box.innerHTML = names.map(n => `<label class="ac-alloc-item">
+            <input type="checkbox" value="${_escHtml(n)}"${selected.includes(n) ? ' checked' : ''} onchange="_updateConferenceAllocatedSummary()">
+            <span>${_escHtml(n)}</span>
+        </label>`).join('') || '<div style="padding:8px;color:#64748b;">No employees found</div>';
+    _updateConferenceAllocatedSummary();
+}
+function _getConferenceAllocated() {
+    return Array.from(document.querySelectorAll('#ac-allocated input[type="checkbox"]:checked'))
+        .map(cb => cb.value.trim()).filter(Boolean).join(', ');
+}
+function _updateConferenceAllocatedSummary() {
+    const v = _getConferenceAllocated();
+    const el = document.getElementById('ac-allocated-summary');
+    if (el) el.textContent = v ? `Selected: ${v}` : 'Not allocated';
 }
 
 function _acOpenDatePicker(fieldId) {
@@ -10046,7 +10099,7 @@ async function saveConferenceDetails() {
         deadline: document.getElementById('ac-deadline').value.trim(),
         location: document.getElementById('ac-location').value.trim(),
         abstract: document.getElementById('ac-abstract').value.trim(),
-        allocated: document.getElementById('ac-allocated').value.trim(),
+        allocated: _getConferenceAllocated(),
         status: document.getElementById('ac-status').value
     };
     const isEdit = !!_acEditingMatch;
