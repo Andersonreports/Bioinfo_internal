@@ -8827,7 +8827,13 @@ async function submitPresentation() {
     if (!title)    { alert('Please enter the title.'); return; }
     if (!presDate) { alert('Please select the From date.'); return; }
     if (presEndDate && presEndDate < presDate) { alert('To date cannot be before the From date.'); return; }
-    if (isOuter && !eventName) { alert('Please enter the event name.'); return; }
+    if (isOuter && !eventName) {
+        togglePresEventField();
+        alert('Please enter the event name.');
+        const en = document.getElementById('pres-event-name');
+        if (en) { en.scrollIntoView({ block: 'center' }); en.focus(); }
+        return;
+    }
     if (!isOuter && status === 'Completed' && !fileLink) {
         alert('Please add the presentation file link before marking it as Completed.');
         return;
