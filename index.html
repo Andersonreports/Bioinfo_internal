@@ -4966,8 +4966,8 @@ body {
                                 </select>
                             </div>
                             <div class="form-group col-span-2">
-                                <label>Photo <span style="color:#94a3b8;font-weight:400;">(optional)</span></label>
-                                <input type="file" id="pres-photo" accept="image/*">
+                                <label>Photo / Certificate <span style="color:#94a3b8;font-weight:400;">(optional)</span></label>
+                                <input type="file" id="pres-photo" accept="image/*,.pdf,application/pdf">
                             </div>
                         </div>
                         <div style="display:flex;justify-content:flex-end;">
@@ -6286,8 +6286,8 @@ body {
                         </select>
                     </div>
                     <div class="form-group col-span-2 ea-pres">
-                        <label>Replace Photo (optional)</label>
-                        <input type="file" id="edit-ach-pres-photo" accept="image/*">
+                        <label>Replace Photo / Certificate (optional)</label>
+                        <input type="file" id="edit-ach-pres-photo" accept="image/*,.pdf,application/pdf">
                     </div>
                 </div>
                 <div class="modal-actions">
@@ -7941,8 +7941,13 @@ function _achPresCard(row, showActions) {
     const dateDisplay = (row.pres_end_date && row.pres_end_date !== row.pres_date)
         ? `${_fmtLongDate(row.pres_date)} – ${_fmtLongDate(row.pres_end_date)}`
         : _fmtLongDate(row.pres_date);
+    // The photo slot also accepts a PDF (e.g. a participation certificate):
+    // show an inline PDF preview instead of a broken <img>.
+    const photoIsPdf = /\.pdf(\?|#|$)/i.test(row.photo_url || '');
     const photoMedia = row.photo_url
-        ? `<img src="${row.photo_url}" class="ach-card-media-img" title="View photo" onclick="window.open('${row.photo_url}','_blank')">`
+        ? (photoIsPdf
+            ? `<div class="ach-card-doc ach-card-pdf" title="View certificate" onclick="window.open('${row.photo_url}','_blank')"><iframe src="${row.photo_url}#toolbar=0&navpanes=0&view=FitH" loading="lazy"></iframe></div>`
+            : `<img src="${row.photo_url}" class="ach-card-media-img" title="View photo" onclick="window.open('${row.photo_url}','_blank')">`)
         : '';
     const fileMedia = row.file_url && !row.photo_url && _isImageName(row.file_name)
         ? `<img src="${row.file_url}" class="ach-card-media-img" title="View slides" onclick="window.open('${row.file_url}','_blank')">`
