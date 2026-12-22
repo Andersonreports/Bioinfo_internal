@@ -4933,7 +4933,7 @@ body {
                                     <option value="Workshop">Workshop</option>
                                 </select>
                             </div>
-                            <div class="form-group" id="pres-event-name-group" style="display:none;">
+                            <div class="form-group" id="pres-event-name-group">
                                 <label>Event Name</label>
                                 <input type="text" id="pres-event-name" placeholder="e.g. Clinical Genomics Summit 2026">
                             </div>
@@ -7538,6 +7538,7 @@ async function saveAvatarChange() {
 //   • Admin   → a dropdown of all employees (can upload on anyone's behalf).
 //   • Others  → locked to their own name (cannot pick a different employee).
 function setupUploaderFields() {
+    if (document.getElementById('pres-type')) togglePresEventField();
     const ids = ['cert-emp-name', 'pub-emp-name', 'pres-emp-name'];
     const session = getSession();
     const isAdmin = !!(session && session.role === 'admin');
