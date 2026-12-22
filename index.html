@@ -7955,21 +7955,25 @@ function _achPresCard(row, showActions) {
     const dateDisplay = (row.pres_end_date && row.pres_end_date !== row.pres_date)
         ? `${_fmtLongDate(row.pres_date)} – ${_fmtLongDate(row.pres_end_date)}`
         : _fmtLongDate(row.pres_date);
-    // Photos / certificates (several allowed). PDFs get an inline preview
-    // instead of a broken <img>.
-    const photoMedia = _presMedia(row).map(f => {
-        const u = f.url;
-        if (/\.pdf(\?|#|$)/i.test(u) || /\.pdf$/i.test(f.name || '')) {
-            return `<div class="ach-card-doc ach-card-pdf" title="View certificate" onclick="window.open('${u}','_blank')"><iframe src="${u}#toolbar=0&navpanes=0&view=FitH" loading="lazy"></iframe></div>`;
-        }
-        return `<img src="${u}" class="ach-card-media-img" title="View photo" onclick="window.open('${u}','_blank')">`;
-    }).join('');
+    // Several photos/certificates may be attached, but the card previews just one
+    // (the first PDF, i.e. the certificate, else the first file) so it matches the
+    // other cards; the rest open from small buttons next to View/Edit.
+    const _isPdfMedia = (f) => /\.pdf(\?|#|$)/i.test(f.url) || /\.pdf$/i.test(f.name || '');
+    const mediaAll = _presMedia(row);
+    const primaryMedia = mediaAll.find(_isPdfMedia) || mediaAll[0];
+    const extraMedia = mediaAll.filter(f => f !== primaryMedia);
+    const photoMedia = !primaryMedia ? '' : (_isPdfMedia(primaryMedia)
+        ? `<div class="ach-card-doc ach-card-pdf" title="View certificate" onclick="window.open('${primaryMedia.url}','_blank')"><iframe src="${primaryMedia.url}#toolbar=0&navpanes=0&view=FitH" loading="lazy"></iframe></div>`
+        : `<img src="${primaryMedia.url}" class="ach-card-media-img" title="View photo" onclick="window.open('${primaryMedia.url}','_blank')">`);
     const fileMedia = row.file_url && !photoMedia && _isImageName(row.file_name)
         ? `<img src="${row.file_url}" class="ach-card-media-img" title="View slides" onclick="window.open('${row.file_url}','_blank')">`
         : '';
     const mediaBlock = (photoMedia || fileMedia) ? `<div class="ach-card-media">${photoMedia}${fileMedia}</div>` : '';
 
     const actions = [];
+    extraMedia.forEach((f, i) => {
+        actions.push(`<a class="cert-file-btn view" href="${f.url}" target="_blank" rel="noopener"><i data-lucide="${_isPdfMedia(f) ? 'file-text' : 'image'}" style="width:13px;height:13px;"></i> ${_isPdfMedia(f) ? 'Document' : 'Photo'} ${i + 2}</a>`);
+    });
     if (row.file_url) {
         actions.push(`<a class="cert-file-btn view" href="${_driveView(row.file_url)}" target="_blank" rel="noopener"><i data-lucide="eye" style="width:13px;height:13px;"></i> View</a>`);
         if (showActions) actions.push(`<a class="cert-file-btn download" href="${_driveDownload(row.file_url)}" target="_blank" rel="noopener"><i data-lucide="download" style="width:13px;height:13px;"></i> Download</a>`);
