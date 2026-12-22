@@ -4966,8 +4966,8 @@ body {
                                 </select>
                             </div>
                             <div class="form-group col-span-2">
-                                <label>Photo / Certificate <span style="color:#94a3b8;font-weight:400;">(optional)</span></label>
-                                <input type="file" id="pres-photo" accept="image/*,.pdf,application/pdf">
+                                <label>Photos / Certificates <span style="color:#94a3b8;font-weight:400;">(optional, you can select several)</span></label>
+                                <input type="file" id="pres-photo" accept="image/*,.pdf,application/pdf" multiple>
                             </div>
                         </div>
                         <div style="display:flex;justify-content:flex-end;">
@@ -6286,8 +6286,10 @@ body {
                         </select>
                     </div>
                     <div class="form-group col-span-2 ea-pres">
-                        <label>Replace Photo / Certificate (optional)</label>
-                        <input type="file" id="edit-ach-pres-photo" accept="image/*,.pdf,application/pdf">
+                        <label>Photos / Certificates</label>
+                        <div id="edit-ach-pres-media-list" style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.5rem;"></div>
+                        <input type="file" id="edit-ach-pres-photo" accept="image/*,.pdf,application/pdf" multiple>
+                        <div style="font-size:0.75rem;color:#94a3b8;margin-top:0.25rem;">Select more files to add them. Use ✕ to remove existing ones.</div>
                     </div>
                 </div>
                 <div class="modal-actions">
@@ -7933,6 +7935,18 @@ function renderPublications() {
     lucide.createIcons();
 }
 
+// Photos/certificates attached to a presentation row. Outer events (Conference /
+// Workshop) keep a list in `files` ([{url,name}]); `photo_url` mirrors the first
+// item for older readers. Lab presentations keep ppt files in `files`, so for
+// them only `photo_url` counts as media.
+function _presMedia(row) {
+    if (!row) return [];
+    if (_isOuterPres(row.pres_type) && Array.isArray(row.files) && row.files.length) {
+        return row.files.filter(f => f && f.url);
+    }
+    return row.photo_url ? [{ url: row.photo_url, name: 'photo' }] : [];
+}
+
 // Single presentation/poster card (used by the Lab Presentations tab and, for
 // outer events, the Achievements wall).
 function _achPresCard(row, showActions) {
@@ -7941,15 +7955,16 @@ function _achPresCard(row, showActions) {
     const dateDisplay = (row.pres_end_date && row.pres_end_date !== row.pres_date)
         ? `${_fmtLongDate(row.pres_date)} – ${_fmtLongDate(row.pres_end_date)}`
         : _fmtLongDate(row.pres_date);
-    // The photo slot also accepts a PDF (e.g. a participation certificate):
-    // show an inline PDF preview instead of a broken <img>.
-    const photoIsPdf = /\.pdf(\?|#|$)/i.test(row.photo_url || '');
-    const photoMedia = row.photo_url
-        ? (photoIsPdf
-            ? `<div class="ach-card-doc ach-card-pdf" title="View certificate" onclick="window.open('${row.photo_url}','_blank')"><iframe src="${row.photo_url}#toolbar=0&navpanes=0&view=FitH" loading="lazy"></iframe></div>`
-            : `<img src="${row.photo_url}" class="ach-card-media-img" title="View photo" onclick="window.open('${row.photo_url}','_blank')">`)
-        : '';
-    const fileMedia = row.file_url && !row.photo_url && _isImageName(row.file_name)
+    // Photos / certificates (several allowed). PDFs get an inline preview
+    // instead of a broken <img>.
+    const photoMedia = _presMedia(row).map(f => {
+        const u = f.url;
+        if (/\.pdf(\?|#|$)/i.test(u) || /\.pdf$/i.test(f.name || '')) {
+            return `<div class="ach-card-doc ach-card-pdf" title="View certificate" onclick="window.open('${u}','_blank')"><iframe src="${u}#toolbar=0&navpanes=0&view=FitH" loading="lazy"></iframe></div>`;
+        }
+        return `<img src="${u}" class="ach-card-media-img" title="View photo" onclick="window.open('${u}','_blank')">`;
+    }).join('');
+    const fileMedia = row.file_url && !photoMedia && _isImageName(row.file_name)
         ? `<img src="${row.file_url}" class="ach-card-media-img" title="View slides" onclick="window.open('${row.file_url}','_blank')">`
         : '';
     const mediaBlock = (photoMedia || fileMedia) ? `<div class="ach-card-media">${photoMedia}${fileMedia}</div>` : '';
@@ -8812,6 +8827,26 @@ function togglePresEventField() {
     if (group) group.style.display = _isOuterPres(type) ? '' : 'none';
 }
 
+// Existing photos/certificates of the presentation being edited (removable).
+let _editPresMedia = [];
+function _renderEditPresMedia() {
+    const box = document.getElementById('edit-ach-pres-media-list');
+    if (!box) return;
+    box.innerHTML = _editPresMedia.length
+        ? _editPresMedia.map((f, i) => {
+            const label = (f.name && f.name !== 'photo') ? f.name : `File ${i + 1}`;
+            return `<span style="display:inline-flex;align-items:center;gap:0.35rem;background:#f0fdfa;border:1px solid #99f6e4;border-radius:999px;padding:0.2rem 0.3rem 0.2rem 0.7rem;font-size:0.78rem;max-width:100%;">
+                <a href="${f.url}" target="_blank" rel="noopener" style="color:#0f766e;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;">${label}</a>
+                <button type="button" onclick="_removeEditPresMedia(${i})" title="Remove" style="border:none;background:#fff;border-radius:50%;width:20px;height:20px;cursor:pointer;color:#dc2626;line-height:1;">✕</button>
+            </span>`;
+        }).join('')
+        : '<span style="font-size:0.78rem;color:#94a3b8;">No files attached.</span>';
+}
+function _removeEditPresMedia(i) {
+    _editPresMedia.splice(i, 1);
+    _renderEditPresMedia();
+}
+
 async function submitPresentation() {
     if (!getSession()) { alert('Please log in to upload.'); return; }
     const empName = document.getElementById('pres-emp-name').value;
@@ -8845,7 +8880,11 @@ async function submitPresentation() {
     }
 
     try {
-        const photo = await sbUpload('presentations', photoInput.files[0] || null);
+        const media = [];
+        for (const f of Array.from(photoInput.files)) {
+            const up = await sbUpload('presentations', f);
+            media.push({ url: up.url, name: up.name });
+        }
         const insertRow = {
             employee_id: emp.employeeId,
             author_name: emp.name,
@@ -8856,10 +8895,11 @@ async function submitPresentation() {
             pres_type: type,
             file_url:  fileLink || null,
             file_name: null,
-            photo_url: photo ? photo.url : null,
+            photo_url: media.length ? media[0].url : null,
             ref_link: refLink || null,
             status
         };
+        if (media.length) insertRow.files = media;
         // Only sent when set, so single-day uploads keep working even before
         // the pres_end_date column migration has been run.
         if (presEndDate && presEndDate !== presDate) insertRow.pres_end_date = presEndDate;
@@ -8911,6 +8951,7 @@ async function deletePresentation(id) {
         if (error) throw error;
         if (row) {
             for (const f of _lpFiles(row)) await sbDeleteByUrl('presentations', f.url);
+            for (const f of _presMedia(row)) await sbDeleteByUrl('presentations', f.url);
             await sbDeleteByUrl('presentations', row.photo_url);
         }
     } catch (e) { console.error('deletePresentation failed:', e); alert('Delete failed: ' + (e.message || e)); return; }
@@ -8985,6 +9026,8 @@ function openEditAchievementModal(type, id, empId) {
         document.getElementById('edit-ach-pres-ref-link').value = row.ref_link || '';
         document.getElementById('edit-ach-pres-status').value = row.status || 'Completed';
         document.getElementById('edit-ach-pres-photo').value = '';
+        _editPresMedia = _presMedia(row).slice();
+        _renderEditPresMedia();
         toggleEditPresEventField();
     } else {
         return;
@@ -9115,13 +9158,25 @@ async function saveEditAchievement() {
         else if (row.pres_end_date) update.pres_end_date = null;
 
         try {
-            if (photoInput.files[0]) {
-                const photo = await sbUpload('presentations', photoInput.files[0]);
-                await sbDeleteByUrl('presentations', row.photo_url);
-                update.photo_url = photo.url;
+            // Keep the files still listed, add newly picked ones, and delete from
+            // storage whatever the user removed (after the row saves).
+            const before = _presMedia(row);
+            const combined = _editPresMedia.slice();
+            for (const f of Array.from(photoInput.files)) {
+                const up = await sbUpload('presentations', f);
+                combined.push({ url: up.url, name: up.name });
+            }
+            const mediaChanged = combined.length !== before.length || combined.some((f, i) => f.url !== before[i].url);
+            if (mediaChanged) {
+                update.files = combined;
+                update.photo_url = combined.length ? combined[0].url : null;
             }
             const { data, error } = await _sb.from('presentations').update(update).eq('id', id).select().single();
             if (error) throw error;
+            if (mediaChanged) {
+                const keep = new Set(combined.map(f => f.url));
+                for (const f of before) if (!keep.has(f.url)) await sbDeleteByUrl('presentations', f.url);
+            }
             const idx = presentationsCache.findIndex(r => r.id === id);
             presentationsCache[idx] = data;
         } catch (e) {
