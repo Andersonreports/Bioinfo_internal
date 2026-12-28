@@ -3184,6 +3184,10 @@ body {
 .lp-type-chip.jc   { background: #ede9fe; color: #6d28d9; }
 .lp-type-chip.ws   { background: #e0f2fe; color: #0369a1; }
 .lp-type-chip.conf { background: #fce7f3; color: #be185d; }
+.lp-type-chip.course { background: #dcfce7; color: #15803d; }
+.lp-type-chip.web  { background: #fef3c7; color: #b45309; }
+.lp-type-chip.hack { background: #ffedd5; color: #c2410c; }
+.lp-type-chip.art  { background: #ccfbf1; color: #0f766e; }
 .lp-stats-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
 .lp-stats-table th {
     text-align: left;
@@ -6428,6 +6432,10 @@ body {
                             <option value="Journal Club">Journal Club</option>
                             <option value="Lab Workshop">Workshop</option>
                             <option value="Lab Conference">Conference</option>
+                            <option value="Online Course">Online Course</option>
+                            <option value="Webinar">Webinar</option>
+                            <option value="Hackathon">Hackathon</option>
+                            <option value="Article Review">Read Article &amp; Make PPT</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -8042,7 +8050,11 @@ const LP_TYPES = {
     'Internal Presentation': { label: 'Presentation', cls: 'pres' },
     'Journal Club':          { label: 'Journal Club', cls: 'jc' },
     'Lab Workshop':          { label: 'Workshop',     cls: 'ws' },
-    'Lab Conference':        { label: 'Conference',   cls: 'conf' }
+    'Lab Conference':        { label: 'Conference',   cls: 'conf' },
+    'Online Course':         { label: 'Online Course', cls: 'course' },
+    'Webinar':               { label: 'Webinar',      cls: 'web' },
+    'Hackathon':             { label: 'Hackathon',    cls: 'hack' },
+    'Article Review':        { label: 'Read Article & Make PPT', cls: 'art' }
 };
 function _lpTypeValue(row) {
     return (row && LP_TYPES[row.pres_type]) ? row.pres_type : 'Internal Presentation';
