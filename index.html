@@ -7635,12 +7635,10 @@ function _canManageAch(ownerIds) {
     return String(ownerIds || '').split(',').some(id => id.trim().toLowerCase() === myId);
 }
 
-// Lab Presentations: managers assign and review these talks, so they can
-// manage every row (like admins); employees only their own.
-function _canManageLabPres(ownerIds) {
-    const session = getSession();
-    if (session && session.role === 'manager') return true;
-    return _canManageAch(ownerIds);
+// Lab Presentations: every logged-in user can edit any row.
+// Delete stays admin-only.
+function _canManageLabPres() {
+    return !!getSession();
 }
 
 // Single certificate/achievement card.
@@ -8960,7 +8958,7 @@ async function deletePublication(id) {
 
 async function deletePresentation(id) {
     const row = presentationsCache.find(r => r.id === id);
-    if (row && !(_isOuterPres(row.pres_type) ? _canManageAch(row.employee_id) : _canManageLabPres(row.employee_id))) { alert('You can only delete your own presentations.'); return; }
+    if (row && !(_isOuterPres(row.pres_type) ? _canManageAch(row.employee_id) : isAdmin())) { alert('You do not have permission to delete this presentation.'); return; }
     if (!confirm('Delete this presentation?')) return;
     try {
         const { error } = await _sb.from('presentations').delete().eq('id', id);
